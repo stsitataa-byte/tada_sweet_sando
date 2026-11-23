@@ -26,7 +26,7 @@
             <a class="brand" href="{{ route('home') }}">tada<span>·</span> sweet sando</a>
             <div class="navlinks">
                 <a href="{{ route('shop.index') }}">Menu</a>
-                <a href="{{ route('cart.index') }}">Keranjang ({{ array_sum(session('cart', [])) }})</a>
+                <a href="{{ route('cart.show') }}">Keranjang ({{ \App\Support\Cart::summary()['count'] }})</a>
                 @auth
                     <a href="{{ route('orders.mine') }}">Pesanan saya</a>
                     @if (auth()->user()->is_admin)<a href="{{ route('admin.dashboard') }}">Dashboard admin</a>@endif

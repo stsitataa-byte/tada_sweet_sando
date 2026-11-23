@@ -11,17 +11,17 @@ class AuthController extends Controller
 {
     public function show()
     {
-        return redirect()->to(route('home') . '#login');
+        return view('auth.login');
     }
 
     public function showLogin()
     {
-        return redirect()->to(route('home') . '#login');
+        return view('auth.login');
     }
 
     public function showRegister()
     {
-        return redirect()->to(route('home') . '#register');
+        return view('auth.register');
     }
 
     public function login(Request $request)

@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Support\Cart;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
@@ -8,124 +9,110 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class CartController extends Controller
 {
     /** GET /cart */
-    public function show(): JsonResponse
+    public function show()
     {
-        return response()->json($this->cartPayload());
+        return view('shop.cart', ['cart' => Cart::summary()]);
     }
 
     /** POST /cart/add (server-side cart API) */
     public function add(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'slug' => ['required', 'string', 'max:255'],
-            'size' => ['nullable', 'string', 'max:50'],
+            'slug' => ['required', 'string', Rule::in(array_keys(Cart::products()))],
+            'size' => ['required', 'string', Rule::in(array_keys(Cart::SIZES))],
             'qty'  => ['required', 'integer', 'min:1', 'max:99'],
         ]);
 
-        $product = Product::query()
-            ->where('slug', $data['slug'])
-            ->orWhere('slug', str_replace('-', '_', $data['slug']))
-            ->first();
+        $product = Cart::product($data['slug']);
 
-        if (! $product || ! $this->isAvailable($product)) {
+        if (! $product || ! ($product['available'] ?? true) || Cart::priceFor($product, $data['size']) === null) {
             return response()->json(['message' => 'Produk ini sedang tidak tersedia.'], 422);
         }
 
-        $cart = $request->session()->get('cart', []);
-        $qty = (int) ($cart[$product->id] ?? 0) + (int) $data['qty'];
+        Cart::add($data['slug'], $data['size'], (int) $data['qty']);
 
-        if ($qty > $product->stock) {
-            return response()->json(['message' => 'Stok tidak mencukupi.'], 422);
-        }
-
-        $cart[$product->id] = $qty;
-        $request->session()->put('cart', $cart);
-
-        return response()->json($this->cartPayload());
+        return response()->json(Cart::summary());
     }
 
     /** PATCH /cart/update */
-    public function update(Request $request): JsonResponse
+    public function update(Request $request): JsonResponse|RedirectResponse
     {
+        $data = $request->validate([
+            'key' => ['required', 'string', 'max:255'],
+            'qty' => ['required', 'integer', 'min:0', 'max:99'],
+        ]);
+        $cart = Cart::raw();
+        if (! isset($cart[$data['key']])) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Produk tidak ditemukan di keranjang.'], 404);
+            }
+            return redirect()->route('cart.show')->withErrors(['cart' => 'Produk tidak ditemukan di keranjang.']);
+        }
+
+        Cart::setQty($data['key'], (int) $data['qty']);
+        if ($request->expectsJson()) {
+            return response()->json(Cart::summary());
+        }
+        return redirect()->route('cart.show')->with('success', 'Keranjang berhasil diperbarui.');
+    }
+
+    public function updateProduct(Request $request, Product $product): JsonResponse
+    {
+        $data = $request->validate([
+            'quantity' => ['required', 'integer', 'min:0', 'max:99'],
+        ]);
+        $quantity = (int) $data['quantity'];
         $cart = $request->session()->get('cart', []);
 
-        if ($request->filled('key')) {
-            $key = (string) $request->input('key');
-            $slug = Str::before($key, '|');
-            $product = Product::query()->where('slug', $slug)->first();
-            if (! $product) {
-                return response()->json(['message' => 'Produk tidak ditemukan.'], 404);
-            }
-            $qty = (int) $request->input('qty', 0);
-        } else {
-            $data = $request->validate([
-                'quantity' => ['required', 'integer', 'min:0', 'max:99'],
-            ]);
-            $qty = (int) $data['quantity'];
-        }
-
-        if (isset($product)) {
-            $productId = $product->id;
-        } elseif ($request->route('product')) {
-            $routeProduct = $request->route('product');
-            $product = $routeProduct instanceof Product
-                ? $routeProduct
-                : Product::find($routeProduct);
-            if (! $product) {
-                return response()->json(['message' => 'Produk tidak ditemukan.'], 404);
-            }
-            $productId = $product->id;
-        } else {
-            return response()->json(['message' => 'Produk tidak ditemukan.'], 404);
-        }
-
-        if ($qty > $product->stock) {
+        if ($quantity > $product->stock) {
             return response()->json(['message' => 'Stok tidak mencukupi.'], 422);
         }
 
-        if ($qty <= 0) {
-            unset($cart[$productId]);
-        } elseif (! isset($cart[$productId])) {
-            $cart[$productId] = min($qty, 99);
+        if ($quantity === 0) {
+            unset($cart[$product->id]);
         } else {
-            $cart[$productId] = min($qty, 99);
+            $cart[$product->id] = $quantity;
         }
 
         $request->session()->put('cart', $cart);
-        return response()->json($this->cartPayload());
+        return response()->json($this->databaseCartPayload($request));
     }
 
     /** DELETE /cart/remove */
-    public function remove(Request $request): JsonResponse
+    public function remove(Request $request): JsonResponse|RedirectResponse
     {
-        $cart = $request->session()->get('cart', []);
-
-        $key = (string) $request->input('key', '');
-        $slug = Str::before($key, '|');
-        $product = Product::query()->where('slug', $slug)->first();
-
-        if ($product) {
-            unset($cart[$product->id]);
+        $data = $request->validate([
+            'key' => ['required', 'string', 'max:255'],
+        ]);
+        $cart = Cart::raw();
+        if (! isset($cart[$data['key']])) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Produk tidak ditemukan di keranjang.'], 404);
+            }
+            return redirect()->route('cart.show')->withErrors(['cart' => 'Produk tidak ditemukan di keranjang.']);
         }
 
-        $request->session()->put('cart', $cart);
-
-        return response()->json($this->cartPayload());
+        Cart::remove($data['key']);
+        if ($request->expectsJson()) {
+            return response()->json(Cart::summary());
+        }
+        return redirect()->route('cart.show')->with('success', 'Produk dihapus dari keranjang.');
     }
 
     public function index(Request $request)
     {
-        return redirect()->to(route('home').'#cart');
+        return redirect()->route('cart.show');
     }
 
     public function contents(Request $request): JsonResponse
     {
-        return response()->json($this->cartPayload());
+        return response()->json($this->databaseCartPayload($request));
     }
 
     public function store(Request $request, Product $product): RedirectResponse|JsonResponse
@@ -157,7 +144,7 @@ class CartController extends Controller
         $request->session()->put('cart', $cart);
 
         if ($request->expectsJson()) {
-            return response()->json($this->cartPayload());
+            return response()->json($this->databaseCartPayload($request));
         }
         return redirect()->to(route('home').'#cart');
     }
@@ -169,7 +156,7 @@ class CartController extends Controller
         $request->session()->put('cart', $cart);
 
         if ($request->expectsJson()) {
-            return response()->json($this->cartPayload());
+            return response()->json($this->databaseCartPayload($request));
         }
         return back()->with('success', 'Produk dihapus dari keranjang.');
     }
@@ -258,40 +245,6 @@ class CartController extends Controller
         return redirect()->route('orders.mine')->with('success', "Pesanan #{$order->id} berhasil dibuat.");
     }
 
-    private function cartPayload(): array
-    {
-        $cart = session('cart', []);
-        $products = Product::query()
-            ->whereIn('id', array_keys($cart))
-            ->get()
-            ->keyBy('id');
-
-        $items = collect($cart)
-            ->map(function (int $quantity, int|string $id) use ($products): ?array {
-                $product = $products->get($id);
-
-                return $product ? [
-                    'slug' => $product->slug,
-                    'qty' => $quantity,
-                    'name' => $product->name,
-                    'price' => (int) $product->price,
-                    'subtotal' => (int) $product->price * $quantity,
-                    'image' => $product->image ?? null,
-                ] : null;
-            })
-            ->filter()
-            ->values()
-            ->all();
-
-        $total = collect($items)->sum('subtotal');
-
-        return [
-            'items' => $items,
-            'count' => collect($items)->sum('qty'),
-            'total' => $total,
-        ];
-    }
-
     private function cartItems(Request $request): array
     {
         $cart = $request->session()->get('cart', []);
@@ -313,6 +266,27 @@ class CartController extends Controller
         $total = $items->sum('subtotal');
 
         return compact('items', 'total');
+    }
+
+    private function databaseCartPayload(Request $request): array
+    {
+        $cart = $this->cartItems($request);
+        $items = $cart['items']->map(function (array $item): array {
+            return [
+                'slug' => $item['product']->slug,
+                'qty' => $item['quantity'],
+                'name' => $item['product']->name,
+                'price' => (int) $item['product']->price,
+                'subtotal' => $item['subtotal'],
+                'image' => $item['product']->image ?? null,
+            ];
+        })->all();
+
+        return [
+            'items' => $items,
+            'count' => collect($items)->sum('qty'),
+            'total' => $cart['total'],
+        ];
     }
 
     private function isAvailable(Product $product): bool

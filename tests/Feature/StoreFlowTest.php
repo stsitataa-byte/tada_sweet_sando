@@ -24,10 +24,13 @@ class StoreFlowTest extends TestCase
 
         $this->get(route('home'))->assertOk()->assertSee('JAPANESE-INSPIRED FRUIT SANDO');
         $this->get(route('shop'))->assertOk()->assertSee('Peachy Cream');
-        $this->get(route('login'))->assertRedirect(route('home').'#login');
-        $this->get(route('register'))->assertRedirect(route('home').'#register');
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Masuk ke Tada')
+            ->assertSee('action="'.route('login.attempt').'"', false);
+        $this->get(route('register'))->assertOk()->assertSee('Buat akun Tada');
         $this->post(route('cart.store', $product))->assertRedirect(route('home').'#cart');
-        $this->get(route('cart.index'))->assertRedirect(route('home').'#cart');
+        $this->get(route('cart.index'))->assertRedirect(route('cart.show'));
     }
 
     public function test_original_storefront_routes_render_products_using_legacy_slugs(): void
@@ -68,6 +71,52 @@ class StoreFlowTest extends TestCase
         $this->patchJson(route('cart.update', $product), ['quantity' => 1])
             ->assertOk()
             ->assertJsonPath('items.0.qty', 1);
+    }
+
+    public function test_active_storefront_cart_can_be_added_updated_removed_and_rendered(): void
+    {
+        $this->postJson(route('cart.add'), [
+            'slug' => 'mango',
+            'size' => 'small',
+            'qty' => 2,
+        ])->assertOk()
+            ->assertJsonPath('items.0.key', 'mango|small')
+            ->assertJsonPath('items.0.qty', 2)
+            ->assertJsonPath('total', 18000);
+
+        $this->get(route('cart.show'))
+            ->assertOk()
+            ->assertSee('KERANJANG')
+            ->assertSee('Mangga')
+            ->assertSee('Rp18.000');
+
+        $this->patch(route('cart.update.key'), [
+            'key' => 'mango|small',
+            'qty' => 1,
+        ])->assertRedirect(route('cart.show'));
+        $this->assertSame(1, session('tada_cart')['mango|small']['qty']);
+
+        $this->delete(route('cart.remove'), [
+            'key' => 'mango|small',
+        ])->assertRedirect(route('cart.show'));
+        $this->assertSame([], session('tada_cart', []));
+    }
+
+    public function test_active_storefront_checkout_uses_the_config_cart_handler(): void
+    {
+        $this->postJson(route('cart.add'), [
+            'slug' => 'mango',
+            'size' => 'small',
+            'qty' => 1,
+        ])->assertOk();
+
+        $this->get(route('checkout'))->assertOk()->assertSee('CHECKOUT');
+        $this->post(route('checkout.store'), [
+            'name' => 'Pembeli Tada',
+            'phone' => '08123456789',
+            'address' => 'Jl. Contoh 1',
+        ])->assertOk()->assertSee('RINGKASAN PESANAN');
+        $this->assertDatabaseCount('orders', 0);
     }
 
     public function test_customer_can_register_log_in_and_log_out(): void

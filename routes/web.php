@@ -21,7 +21,7 @@ Route::delete('/cart/remove', [CartController::class, 'remove'])->name('cart.rem
 
 /* Checkout */
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
-Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+Route::post('/checkout/confirm', [CheckoutController::class, 'store'])->name('checkout.store');
 
 /* Login / Register / Logout */
 Route::get('/login', [AuthController::class, 'show'])->name('login');
@@ -37,7 +37,7 @@ Route::get('/shop-menu', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/keranjang/data', [CartController::class, 'contents'])->name('cart.contents');
 Route::get('/keranjang', [CartController::class, 'index'])->name('cart.index');
 Route::post('/keranjang/{product}', [CartController::class, 'store'])->name('cart.store');
-Route::patch('/keranjang/{product}', [CartController::class, 'update'])->name('cart.update');
+Route::patch('/keranjang/{product}', [CartController::class, 'updateProduct'])->name('cart.update');
 Route::delete('/keranjang/{product}', [CartController::class, 'destroy'])->name('cart.destroy');
 Route::post('/checkout', [CartController::class, 'checkout'])->name('cart.checkout');
 Route::get('/pesanan-saya', [ShopController::class, 'orders'])->middleware('auth')->name('orders.mine');

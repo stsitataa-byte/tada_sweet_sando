@@ -357,7 +357,7 @@ button { cursor: pointer; }
 .notice { margin: 16px 5vw 0; padding: 10px 16px; background: var(--yellow); border: var(--line); border-radius: 10px; font-family: var(--f-mono); font-size: 13px; }
 
 /* =========================================================
-   MENU TIGA KOLOM (video kedua)
+   MENU TIGA KOLOM nya yang anu apasik yang bareng
    ========================================================= */
 .menu { --bg: #f6dc6e; --bg-right: #fff; --accent: var(--ink); }
 .variant-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 18px; background: var(--cream); border-bottom: var(--line); }
