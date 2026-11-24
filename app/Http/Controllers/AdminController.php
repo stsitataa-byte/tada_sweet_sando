@@ -8,16 +8,34 @@ use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(['pending', 'processing', 'completed', 'cancelled'])],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
         $products = Product::query()->orderBy('name')->get();
-        $orders = Order::query()->with(['user', 'items'])->latest()->limit(20)->get();
+        $orderQuery = Order::query()->with(['user', 'items'])->latest();
+        if (! empty($filters['status'])) {
+            $orderQuery->where('order_status', $filters['status']);
+        }
+        if (! empty($filters['q'])) {
+            $search = trim($filters['q']);
+            $orderQuery->where(function ($query) use ($search) {
+                $query->where('customer_name', 'like', "%{$search}%")
+                    ->orWhere('order_code', 'like', "%{$search}%")
+                    ->orWhere('customer_phone', 'like', "%{$search}%");
+            });
+        }
+        $orders = $orderQuery->paginate(12)->withQueryString();
         $month = now()->startOfMonth();
 
         $salesIncome = Order::query()
@@ -30,15 +48,28 @@ class AdminController extends Controller
         $salesRate = $sold + $products->sum('stock') > 0
             ? round($sold / ($sold + $products->sum('stock')) * 100, 1)
             : 0;
+        $orderStatusCounts = Order::query()
+            ->selectRaw('order_status, COUNT(*) as total')
+            ->groupBy('order_status')
+            ->pluck('total', 'order_status');
 
         return view('admin.dashboard', [
             'products' => $products,
             'orders' => $orders,
+            'totalSales' => Order::query()->where('order_status', 'completed')->sum('total'),
+            'totalOrders' => Order::query()->count(),
+            'orderStatusCounts' => $orderStatusCounts,
+            'paymentProofsToReview' => Order::query()
+                ->whereIn('payment_method', ['dana', 'gopay'])
+                ->where('payment_status', 'pending')
+                ->whereNotNull('payment_proof_path')
+                ->count(),
+            'filters' => $filters,
             'income' => $salesIncome + $manualIncome,
             'expenses' => $expenses,
             'net' => $salesIncome + $manualIncome - $expenses,
             'salesRate' => $salesRate,
-            'pendingOrders' => Order::query()->where('order_status', 'pending')->count(),
+            'pendingOrders' => $orderStatusCounts->get('pending', 0),
             'cashFlows' => CashFlow::query()->with('user')->latest()->limit(10)->get(),
         ]);
     }
@@ -83,9 +114,11 @@ class AdminController extends Controller
     {
         $data = $request->validate([
             'status' => ['required', Rule::in(['pending', 'processing', 'completed', 'cancelled'])],
+            'payment_status' => ['sometimes', 'required', Rule::in(['pending', 'paid', 'rejected'])],
             'admin_note' => ['nullable', 'string', 'max:1000'],
         ], [
             'status.required' => 'Status pesanan wajib dipilih.',
+            'payment_status.required' => 'Status pembayaran wajib dipilih.',
             'admin_note.max' => 'Keterangan maksimal 1000 karakter.',
         ]);
 
@@ -114,12 +147,26 @@ class AdminController extends Controller
                 }
             }
 
-            $order->update([
+            $orderData = [
                 'order_status' => $data['status'],
                 'admin_note' => $data['admin_note'] ?? null,
-            ]);
+            ];
+            if (array_key_exists('payment_status', $data)) {
+                $orderData['payment_status'] = $data['payment_status'];
+            }
+            $order->update($orderData);
         });
 
         return back()->with('success', "Pesanan #{$order->id} berhasil diperbarui.");
+    }
+
+    public function paymentProof(Order $order): StreamedResponse
+    {
+        abort_unless(
+            $order->payment_proof_path && Storage::disk('local')->exists($order->payment_proof_path),
+            404,
+        );
+
+        return Storage::disk('local')->download($order->payment_proof_path);
     }
 }

@@ -19,15 +19,24 @@
                 @if($confirmed)
                     <h2>Data pemesan</h2>
                     <dl>
+                        <dt>Kode pesanan</dt><dd>{{ $order['order_code'] }}</dd>
                         <dt>Nama</dt><dd>{{ $order['name'] }}</dd>
                         <dt>Telepon</dt><dd>{{ $order['phone'] }}</dd>
-                        <dt>Alamat</dt><dd>{{ $order['address'] }}</dd>
+                        <dt>Metode pembayaran</dt>
+                        <dd>{{ ['cash' => 'Cash', 'dana' => 'DANA', 'gopay' => 'GoPay'][$order['payment_method']] }}</dd>
+                        @if(in_array($order['payment_method'], ['dana', 'gopay'], true))
+                            <dt>Nomor tujuan</dt><dd>{{ config('sando.payment.ewallet_number') }}</dd>
+                        @endif
                         @if(! empty($order['notes']))<dt>Catatan</dt><dd>{{ $order['notes'] }}</dd>@endif
                     </dl>
 
                     <div class="checkout__info">
-                        <b>Pembayaran belum terintegrasi.</b>
-                        <p>Pesanan ini belum diproses dan belum ada pembayaran yang terjadi. Website ini belum terhubung ke payment gateway.</p>
+                        <b>Pesanan sudah tercatat.</b>
+                        @if(in_array($order['payment_method'], ['dana', 'gopay'], true))
+                            <p>Bukti pembayaran sudah diterima dan menunggu verifikasi admin.</p>
+                        @else
+                            <p>Pesanan menunggu konfirmasi admin. Pembayaran dilakukan secara cash.</p>
+                        @endif
                         @if($waUrl)
                             <a class="btn btn--pink" href="{{ $waUrl }}" target="_blank" rel="noopener">Kirim pesanan ke WhatsApp</a>
                         @else
@@ -36,7 +45,7 @@
                     </div>
                 @else
                     <h2>Data pemesan</h2>
-                    <form method="POST" action="{{ route('checkout.store') }}" novalidate>
+                    <form method="POST" action="{{ route('checkout.store') }}" enctype="multipart/form-data" novalidate>
                         @csrf
                         <label for="name">Nama lengkap</label>
                         <input id="name" name="name" type="text" value="{{ old('name', auth()->check() ? auth()->user()->name : '') }}" required>
@@ -46,16 +55,32 @@
                         <input id="phone" name="phone" type="tel" value="{{ old('phone') }}" required>
                         @error('phone')<p class="field-error">{{ $message }}</p>@enderror
 
-                        <label for="address">Alamat</label>
-                        <textarea id="address" name="address" rows="3" required>{{ old('address') }}</textarea>
-                        @error('address')<p class="field-error">{{ $message }}</p>@enderror
+                        <label for="payment_method">Metode pembayaran</label>
+                        <select id="payment_method" name="payment_method" required>
+                            <option value="cash" @selected(old('payment_method', 'cash') === 'cash')>Cash</option>
+                            <option value="dana" @selected(old('payment_method') === 'dana')>DANA</option>
+                            <option value="gopay" @selected(old('payment_method') === 'gopay')>GoPay</option>
+                        </select>
+                        @error('payment_method')<p class="field-error">{{ $message }}</p>@enderror
+
+                        <div id="ewallet-payment-info" class="checkout__info" hidden>
+                            <b>Transfer ke nomor {{ config('sando.payment.ewallet_number') }}</b>
+                            <p>Gunakan nomor tersebut untuk pembayaran DANA atau GoPay, lalu unggah bukti transfer.</p>
+                        </div>
+
+                        <div id="payment-proof-field" class="field" hidden>
+                            <label for="payment_proof">Bukti pembayaran</label>
+                            <input id="payment_proof" name="payment_proof" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+                            <small class="muted">JPG, PNG, WebP, atau PDF; maksimal 5 MB.</small>
+                            @error('payment_proof')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
 
                         <label for="notes">Catatan (opsional)</label>
                         <textarea id="notes" name="notes" rows="2">{{ old('notes') }}</textarea>
                         @error('notes')<p class="field-error">{{ $message }}</p>@enderror
 
                         <button class="btn btn--pink btn--block" type="submit">Lihat ringkasan pesanan</button>
-                        <p class="muted">Belum ada pembayaran online. Langkah berikutnya hanya menampilkan ringkasan pesanan.</p>
+                        <p class="muted">Pembayaran DANA dan GoPay menunggu verifikasi bukti oleh admin.</p>
                     </form>
                 @endif
             </div>
@@ -85,3 +110,26 @@
     @endif
 </section>
 @endsection
+
+@push('scripts')
+    <script>
+        (function () {
+            var method = document.getElementById('payment_method');
+            var proofField = document.getElementById('payment-proof-field');
+            var proofInput = document.getElementById('payment_proof');
+            var ewalletInfo = document.getElementById('ewallet-payment-info');
+            if (!method || !proofField || !proofInput || !ewalletInfo) return;
+
+            function updatePaymentFields() {
+                var requiresProof = method.value === 'dana' || method.value === 'gopay';
+                proofField.hidden = !requiresProof;
+                ewalletInfo.hidden = !requiresProof;
+                proofInput.required = requiresProof;
+                if (!requiresProof) proofInput.value = '';
+            }
+
+            method.addEventListener('change', updatePaymentFields);
+            updatePaymentFields();
+        })();
+    </script>
+@endpush

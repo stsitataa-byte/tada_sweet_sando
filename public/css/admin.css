@@ -1,0 +1,229 @@
+.admin-dashboard {
+    max-width: 1180px;
+    margin: 34px auto 72px;
+    padding: 0 clamp(16px, 4vw, 36px);
+}
+
+.admin-dashboard .section-head,
+.admin-dashboard .panel-head,
+.admin-dashboard .order-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.admin-dashboard .section-head {
+    margin-bottom: 22px;
+}
+
+.admin-dashboard .section-head h1,
+.admin-dashboard h2 {
+    margin: 0;
+    font-family: var(--f-display);
+    font-weight: 400;
+    letter-spacing: .02em;
+}
+
+.admin-dashboard .section-head h1 {
+    font-size: clamp(26px, 4vw, 38px) !important;
+}
+
+.admin-dashboard h2 {
+    font-size: 19px;
+}
+
+.admin-dashboard .eyebrow {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.admin-dashboard .stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin: 22px 0;
+}
+
+.admin-dashboard .card,
+.admin-dashboard .panel,
+.admin-dashboard .order-card {
+    border: var(--line);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 4px 4px 0 var(--ink);
+}
+
+.admin-dashboard .card {
+    min-width: 0;
+    padding: 16px;
+}
+
+.admin-dashboard .card-label,
+.admin-dashboard .card-note,
+.admin-dashboard .muted,
+.admin-dashboard .small {
+    font-size: 12px;
+}
+
+.admin-dashboard .card-value {
+    margin: 6px 0;
+    font-family: var(--f-mono);
+    font-size: clamp(17px, 2vw, 23px);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.admin-dashboard .panel {
+    margin: 20px 0;
+    padding: clamp(16px, 2.5vw, 24px);
+}
+
+.admin-dashboard .panel-head {
+    margin-bottom: 16px;
+}
+
+.admin-dashboard .table-wrap {
+    overflow-x: auto;
+}
+
+.admin-dashboard table {
+    width: 100%;
+    min-width: 650px;
+    border-collapse: collapse;
+}
+
+.admin-dashboard th,
+.admin-dashboard td {
+    padding: 12px 10px;
+    border-bottom: 1px solid #e8dfd3;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.admin-dashboard th {
+    font-family: var(--f-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+}
+
+.admin-dashboard td {
+    font-size: 13px;
+}
+
+.admin-dashboard .field {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.admin-dashboard .field label {
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.admin-dashboard .input,
+.admin-dashboard select,
+.admin-dashboard textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1.5px solid var(--ink);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.admin-dashboard .row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.admin-dashboard .split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.admin-dashboard .order-card {
+    margin: 14px 0;
+    padding: 18px;
+}
+
+.admin-dashboard .order-title {
+    align-items: flex-start;
+}
+
+.admin-dashboard .order-items {
+    margin: 12px 0;
+    font-size: 13px;
+}
+
+.admin-dashboard .badge {
+    display: inline-flex;
+    padding: 5px 10px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: var(--cream-2);
+    font-family: var(--f-mono);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.admin-dashboard .status-processing {
+    background: #dce8ff;
+}
+
+.admin-dashboard .status-completed {
+    background: var(--green);
+}
+
+.admin-dashboard .status-cancelled {
+    background: #ffd9d9;
+}
+
+.admin-dashboard .btn-sm {
+    padding: 8px 12px;
+    font-size: 11px;
+}
+
+.admin-dashboard .btn-light {
+    background: var(--cream-2);
+}
+
+.admin-dashboard .empty {
+    padding: 34px 16px;
+    border: 1px dashed var(--ink);
+    border-radius: 12px;
+    text-align: center;
+}
+
+@media (max-width: 800px) {
+    .admin-dashboard .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-dashboard .split {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 520px) {
+    .admin-dashboard {
+        margin-top: 24px;
+    }
+
+    .admin-dashboard .section-head,
+    .admin-dashboard .panel-head,
+    .admin-dashboard .order-title {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .admin-dashboard .row {
+        flex-wrap: wrap;
+    }
+}

@@ -50,6 +50,9 @@
 
     <div class="site-header__right">
         @auth
+            @if(auth()->user()->is_admin)
+                <a class="pill" href="{{ route('admin.dashboard') }}">Dashboard admin</a>
+            @endif
             <span class="hello">Hi, {{ \Illuminate\Support\Str::limit(auth()->user()->name, 12) }}</span>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf

@@ -15,7 +15,6 @@
         });
     }
 
-    /* ---------- Request ke backend Laravel ---------- */
     function api(url, method, payload) {
         return fetch(url, {
             method: method,
@@ -28,7 +27,7 @@
             credentials: 'same-origin',
             body: payload ? JSON.stringify(payload) : undefined
         }).then(function (res) {
-            return res.json().catch(function () { return {}; }).then(function (data) {
+            return res.json().then(function (data) {
                 if (!res.ok) {
                     var msg = data.message;
                     if (data.errors) {
@@ -42,9 +41,6 @@
         });
     }
 
-    /* =====================================================
-       KERANJANG
-       ===================================================== */
     var drawer = document.getElementById('cartDrawer');
     var cartBody = document.querySelector('[data-cart-body]');
     var cartFoot = document.querySelector('[data-cart-foot]');
@@ -75,21 +71,19 @@
             '</div>';
     }
 
-    function renderCart(prevCount) {
+    function renderCart(previousCount) {
         if (!cartBody) return;
 
-        var n = state.count;
-
         document.querySelectorAll('[data-cart-count]').forEach(function (el) {
-            el.textContent = n;
-            if (typeof prevCount === 'number' && prevCount !== n) {
+            el.textContent = state.count;
+            if (typeof previousCount === 'number' && previousCount !== state.count) {
                 el.classList.remove('bump');
                 void el.offsetWidth;
                 el.classList.add('bump');
             }
         });
 
-        if (cartSub) cartSub.textContent = n + (n === 1 ? ' item' : ' items');
+        if (cartSub) cartSub.textContent = state.count + (state.count === 1 ? ' item' : ' items');
 
         if (!state.items.length) {
             cartBody.innerHTML =
@@ -106,16 +100,16 @@
         cartBody.innerHTML = state.items.map(itemHtml).join('');
         if (cartFoot) cartFoot.hidden = false;
 
-        var sub = document.querySelector('[data-cart-subtotal]');
-        var tot = document.querySelector('[data-cart-total]');
-        if (sub) sub.textContent = state.total_text;
-        if (tot) tot.textContent = state.total_text;
+        var subtotal = document.querySelector('[data-cart-subtotal]');
+        var total = document.querySelector('[data-cart-total]');
+        if (subtotal) subtotal.textContent = state.total_text;
+        if (total) total.textContent = state.total_text;
     }
 
     function setState(data) {
-        var prev = state.count;
+        var previousCount = state.count;
         state = data;
-        renderCart(prev);
+        renderCart(previousCount);
     }
 
     function openCart() {
@@ -130,29 +124,40 @@
         drawer.setAttribute('aria-hidden', 'true');
     }
 
+    var shopBtn = document.querySelector('[data-shop-btn]');
+    var shopMenu = document.getElementById('shopPanel');
+    function closeShop() {
+        if (!shopBtn || !shopMenu) return;
+        shopMenu.classList.remove('is-open');
+        shopBtn.setAttribute('aria-expanded', 'false');
+    }
+
     document.addEventListener('click', function (e) {
-        if (e.target.closest('[data-cart-open]')) { openCart(); return; }
-        if (e.target.closest('[data-cart-close]')) { closeCart(); return; }
-
-        var btn = e.target.closest('[data-act]');
-        if (!btn || !btn.closest('.cart-item')) return;
-
-        var row = btn.closest('.cart-item');
-        var key = row.getAttribute('data-key');
-        var item = state.items.filter(function (i) { return i.key === key; })[0];
-        if (!item) return;
-
-        var act = btn.getAttribute('data-act');
-        var req;
-
-        if (act === 'remove') {
-            req = api(T.routes.remove, 'DELETE', { key: key });
-        } else {
-            var qty = item.qty + (act === 'inc' ? 1 : -1);
-            req = api(T.routes.update, 'PATCH', { key: key, qty: qty });
+        if (e.target.closest('[data-cart-open]')) {
+            openCart();
+            return;
+        }
+        if (e.target.closest('[data-cart-close]')) {
+            closeCart();
+            return;
         }
 
-        req.then(setState).catch(function (err) { alert(err.message); });
+        var button = e.target.closest('[data-act]');
+        if (!button || !button.closest('.cart-item')) return;
+
+        var row = button.closest('.cart-item');
+        var key = row.getAttribute('data-key');
+        var item = state.items.filter(function (entry) { return entry.key === key; })[0];
+        if (!item) return;
+
+        var request = button.getAttribute('data-act') === 'remove'
+            ? api(T.routes.remove, 'DELETE', { key: key })
+            : api(T.routes.update, 'PATCH', {
+                key: key,
+                qty: item.qty + (button.getAttribute('data-act') === 'inc' ? 1 : -1)
+            });
+
+        request.then(setState).catch(function (error) { alert(error.message); });
     });
 
     document.addEventListener('keydown', function (e) {
@@ -162,7 +167,6 @@
         }
     });
 
-    /* API publik untuk halaman lain (menu.js) */
     window.TadaCart = {
         add: function (slug, size, qty) {
             return api(T.routes.add, 'POST', { slug: slug, size: size, qty: qty }).then(function (data) {
@@ -177,215 +181,179 @@
 
     renderCart();
 
-    /* =====================================================
-       DROPDOWN SHOP
-       ===================================================== */
-    var shopBtn = document.querySelector('[data-shop-toggle]');
-    var shopMenu = document.getElementById('shopMenu');
-
-    function closeShop() {
-        if (!shopMenu || shopMenu.hidden) return;
-        shopMenu.hidden = true;
-        shopBtn.setAttribute('aria-expanded', 'false');
-    }
-
-    if (shopBtn && shopMenu) {
-        shopBtn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            var open = shopMenu.hidden;
-            shopMenu.hidden = !open;
-            shopBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        });
-        document.addEventListener('click', function (e) {
-            if (!e.target.closest('.shop-wrap')) closeShop();
-        });
-    }
-
-    /* =====================================================
-       FAQ ACCORDION
-       ===================================================== */
-    document.querySelectorAll('.faq__q').forEach(function (q) {
-        q.addEventListener('click', function () {
-            var open = q.getAttribute('aria-expanded') === 'true';
-            q.setAttribute('aria-expanded', open ? 'false' : 'true');
+    document.querySelectorAll('.faq__q').forEach(function (question) {
+        question.addEventListener('click', function () {
+            var open = question.getAttribute('aria-expanded') === 'true';
+            question.setAttribute('aria-expanded', open ? 'false' : 'true');
         });
     });
 
-    /* =====================================================
-       TAB CERITA (home)
-       ===================================================== */
     document.querySelectorAll('.tab').forEach(function (tab) {
         tab.addEventListener('click', function () {
             var id = tab.getAttribute('data-tab');
-            document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('is-active', t === tab); });
-            document.querySelectorAll('.story__panel').forEach(function (p) {
-                p.classList.toggle('is-active', p.getAttribute('data-panel') === id);
+            document.querySelectorAll('.tab').forEach(function (item) {
+                item.classList.toggle('is-active', item === tab);
+            });
+            document.querySelectorAll('.story__panel').forEach(function (panel) {
+                panel.classList.toggle('is-active', panel.getAttribute('data-panel') === id);
             });
         });
     });
 
-    /* =====================================================
-       SHOWCASE (home)
-       ===================================================== */
     var showcase = document.getElementById('showcase');
     if (showcase && T.catalog) {
         var photo = showcase.querySelector('[data-show-photo]');
-        var nameEl = showcase.querySelector('[data-show-name]');
-        var priceEl = showcase.querySelector('[data-show-price]');
-        var linkEl = showcase.querySelector('[data-show-link]');
-        var base = linkEl ? linkEl.getAttribute('href') : '';
+        var name = showcase.querySelector('[data-show-name]');
+        var price = showcase.querySelector('[data-show-price]');
+        var link = showcase.querySelector('[data-show-link]');
+        var base = link ? link.getAttribute('href') : '';
 
-        showcase.querySelectorAll('[data-show-slug]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var p = T.catalog[btn.getAttribute('data-show-slug')];
-                if (!p) return;
+        showcase.querySelectorAll('[data-show-slug]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var product = T.catalog[button.getAttribute('data-show-slug')];
+                if (!product) return;
 
-                showcase.querySelectorAll('[data-show-slug]').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
-                showcase.style.background = p.color;
-                nameEl.textContent = p.name;
-                priceEl.textContent = p.price_from ? 'Mulai ' + p.price_from : 'Harga belum diisi';
-                linkEl.setAttribute('href', base.replace(/[^/]+$/, '') + p.slug);
-
-                photo.innerHTML = p.image_url
-                    ? '<img class="showcase__img" src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '">'
-                    : '<div class="img-placeholder"><span>Taruh gambar di<br><code>public/' + esc(p.image) + '</code></span></div>';
+                showcase.querySelectorAll('[data-show-slug]').forEach(function (item) {
+                    item.classList.toggle('is-active', item === button);
+                });
+                showcase.style.background = product.color;
+                name.textContent = product.name;
+                price.textContent = product.price_from ? 'Mulai ' + product.price_from : 'Harga belum diisi';
+                link.setAttribute('href', base.replace(/[^/]+$/, '') + product.slug);
+                photo.innerHTML = product.image_url
+                    ? '<img class="showcase__img" src="' + esc(product.image_url) + '" alt="' + esc(product.name) + '">'
+                    : '<div class="img-placeholder"><span>Taruh gambar di<br><code>public/' + esc(product.image) + '</code></span></div>';
             });
         });
     }
-
 })();
 
-
-/* =========================================================
-   EFEK BAGIAN MISI: tilt 3D, glare, titik halftone, spotlight kartu
-   Hanya aktif untuk mouse, mati jika "reduce motion".
-   ========================================================= */
 (function () {
-    'use strict';
+    'use strict'; 
 
     var root = document.querySelector('[data-fx-mission]');
     if (!root) return;
 
-    var mq = function (q) { return window.matchMedia && window.matchMedia(q).matches; };
-    var reduce = mq('(prefers-reduced-motion: reduce)');
-    var fine = mq('(hover: hover) and (pointer: fine)');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     var points = root.querySelectorAll('.mission__point');
 
-    /* 1. Kartu muncul bertahap saat di-scroll */
     if (!reduce && 'IntersectionObserver' in window) {
         root.classList.add('fx-ready');
-        var io = new IntersectionObserver(function (entries) {
-            entries.forEach(function (en) {
-                if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
+        var observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-in');
+                    observer.unobserve(entry.target);
+                }
             });
         }, { threshold: 0.2 });
-        points.forEach(function (p) { io.observe(p); });
+        points.forEach(function (point) { observer.observe(point); });
     }
 
     if (reduce || !fine) return;
 
-    /* 2. Cahaya yang mengikuti kursor di dalam kartu */
-    points.forEach(function (p) {
-        p.addEventListener('pointermove', function (e) {
-            var r = p.getBoundingClientRect();
-            p.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-            p.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    points.forEach(function (point) {
+        point.addEventListener('pointermove', function (event) {
+            var rect = point.getBoundingClientRect();
+            point.style.setProperty('--mx', (event.clientX - rect.left) + 'px');
+            point.style.setProperty('--my', (event.clientY - rect.top) + 'px');
         });
     });
 
     var zone = root.querySelector('.mission__art');
     var frame = root.querySelector('.mission__frame');
-    var cv = root.querySelector('.mission__dots');
-    if (!zone || !frame || !cv) return;
+    var canvas = root.querySelector('.mission__dots');
+    if (!zone || !frame || !canvas) return;
 
-    /* 3. Tilt 3D + glare */
-    var evt = null, tiltRaf = 0;
+    var event = null;
+    var tiltFrame = 0;
+    var context = canvas.getContext('2d');
+    var ratio = Math.min(window.devicePixelRatio || 1, 2);
+    var width = 0, height = 0, x = -999, y = -999, targetX = -999, targetY = -999;
+    var strength = 0, active = false, drawFrame = 0;
+    var gap = 26, radius = 170;
 
     function tilt() {
-        tiltRaf = 0;
-        if (!evt) return;
-        var r = zone.getBoundingClientRect();
-        var x = (evt.clientX - r.left) / r.width;
-        var y = (evt.clientY - r.top) / r.height;
-        var cx = Math.max(-1, Math.min(1, (x - 0.5) * 2));
-        var cy = Math.max(-1, Math.min(1, (y - 0.5) * 2));
-        frame.style.setProperty('--ry', (cx * 12).toFixed(2) + 'deg');
-        frame.style.setProperty('--rx', (-cy * 10).toFixed(2) + 'deg');
-        frame.style.setProperty('--gx', (x * 100).toFixed(1) + '%');
-        frame.style.setProperty('--gy', (y * 100).toFixed(1) + '%');
-    }
-
-    /* 4. Medan titik halftone yang bereaksi pada kursor */
-    var ctx = cv.getContext('2d');
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var w = 0, h = 0, mx = -999, my = -999, tx = -999, ty = -999;
-    var strength = 0, active = false, dotRaf = 0;
-    var GAP = 26, RADIUS = 170;
-
-    function resize() {
-        var r = zone.getBoundingClientRect();
-        w = r.width; h = r.height;
-        cv.width = Math.round(w * dpr);
-        cv.height = Math.round(h * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        draw();
+        tiltFrame = 0;
+        if (!event) return;
+        var rect = zone.getBoundingClientRect();
+        var px = (event.clientX - rect.left) / rect.width;
+        var py = (event.clientY - rect.top) / rect.height;
+        frame.style.setProperty('--ry', (Math.max(-1, Math.min(1, (px - 0.5) * 2)) * 12).toFixed(2) + 'deg');
+        frame.style.setProperty('--rx', (-Math.max(-1, Math.min(1, (py - 0.5) * 2)) * 10).toFixed(2) + 'deg');
+        frame.style.setProperty('--gx', (px * 100).toFixed(1) + '%');
+        frame.style.setProperty('--gy', (py * 100).toFixed(1) + '%');
     }
 
     function draw() {
-        ctx.clearRect(0, 0, w, h);
-        for (var y = GAP / 2; y < h; y += GAP) {
-            for (var x = GAP / 2; x < w; x += GAP) {
-                var dx = x - mx, dy = y - my;
-                var d = Math.sqrt(dx * dx + dy * dy) || 1;
-                var k = Math.max(0, 1 - d / RADIUS);
-                k = k * k * (3 - 2 * k) * strength;
-                var px = x + (dx / d) * k * 7;
-                var py = y + (dy / d) * k * 7;
-                ctx.fillStyle = k > 0.02
-                    ? 'rgba(238,95,147,' + (0.3 + k * 0.6).toFixed(2) + ')'
+        context.clearRect(0, 0, width, height);
+        for (var py = gap / 2; py < height; py += gap) {
+            for (var px = gap / 2; px < width; px += gap) {
+                var dx = px - x, dy = py - y;
+                var distance = Math.sqrt(dx * dx + dy * dy) || 1;
+                var intensity = Math.max(0, 1 - distance / radius);
+                intensity = intensity * intensity * (3 - 2 * intensity) * strength;
+                context.fillStyle = intensity > 0.02
+                    ? 'rgba(238,95,147,' + (0.3 + intensity * 0.6).toFixed(2) + ')'
                     : 'rgba(43,26,20,0.2)';
-                ctx.beginPath();
-                ctx.arc(px, py, 1.4 + k * 8, 0, 6.2832);
-                ctx.fill();
+                context.beginPath();
+                context.arc(px + dx / distance * intensity * 7, py + dy / distance * intensity * 7, 1.4 + intensity * 8, 0, 6.2832);
+                context.fill();
             }
         }
     }
 
-    function dotLoop() {
-        mx += (tx - mx) * 0.2;
-        my += (ty - my) * 0.2;
+    function animateDots() {
+        x += (targetX - x) * 0.2;
+        y += (targetY - y) * 0.2;
         strength += ((active ? 1 : 0) - strength) * 0.12;
         draw();
-        if (active || strength > 0.01) { dotRaf = requestAnimationFrame(dotLoop); }
-        else { dotRaf = 0; strength = 0; draw(); }
+        if (active || strength > 0.01) {
+            drawFrame = requestAnimationFrame(animateDots);
+        } else {
+            drawFrame = 0;
+            strength = 0;
+            draw();
+        }
+    }
+
+    function resize() {
+        var rect = zone.getBoundingClientRect();
+        width = rect.width;
+        height = rect.height;
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        draw();
     }
 
     zone.addEventListener('pointerenter', function (e) {
         if (e.pointerType === 'touch') return;
-        var r = zone.getBoundingClientRect();
-        mx = tx = e.clientX - r.left;
-        my = ty = e.clientY - r.top;
+        var rect = zone.getBoundingClientRect();
+        x = targetX = e.clientX - rect.left;
+        y = targetY = e.clientY - rect.top;
         active = true;
         frame.classList.add('is-active');
-        if (!dotRaf) dotRaf = requestAnimationFrame(dotLoop);
+        if (!drawFrame) drawFrame = requestAnimationFrame(animateDots);
     });
 
     zone.addEventListener('pointermove', function (e) {
         if (e.pointerType === 'touch') return;
-        var r = zone.getBoundingClientRect();
-        tx = e.clientX - r.left;
-        ty = e.clientY - r.top;
-        evt = e;
-        if (!tiltRaf) tiltRaf = requestAnimationFrame(tilt);
+        var rect = zone.getBoundingClientRect();
+        targetX = e.clientX - rect.left;
+        targetY = e.clientY - rect.top;
+        event = e;
+        if (!tiltFrame) tiltFrame = requestAnimationFrame(tilt);
     });
 
     zone.addEventListener('pointerleave', function () {
         active = false;
-        evt = null;
+        event = null;
         frame.classList.remove('is-active');
         frame.style.setProperty('--rx', '0deg');
         frame.style.setProperty('--ry', '0deg');
-        if (!dotRaf) dotRaf = requestAnimationFrame(dotLoop);
+        if (!drawFrame) drawFrame = requestAnimationFrame(animateDots);
     });
 
     window.addEventListener('resize', resize);

@@ -1,4 +1,4 @@
-﻿﻿<?php
+<?php
 
 /*
 |--------------------------------------------------------------------------
@@ -15,7 +15,10 @@ return [
     'currency' => 'Rp',
 
     // Nomor WhatsApp penjual (format internasional tanpa +, contoh 6281234567890). Kosongkan jika belum ada.
-    'whatsapp' => '',
+    'whatsapp' => '6281511889523',
+    'payment' => [
+        'ewallet_number' => '081511889523',
+    ],
 
     // Teks berjalan di bagian paling atas.
     'announcement' => [
@@ -70,7 +73,7 @@ return [
         ],
         'images' => [
             'assets/logo-tada-sweetsando.png',
-            ],
+        ],
     ],
     'about' => [
         'title' => 'ABOUT TADA SWEETSANDO',
@@ -100,14 +103,13 @@ return [
 
     // Isi URL lengkap (https://...). Kosong = teks tampil tanpa link.
     'socials' => [
-        'TikTok'    => '',
-        'Twitter'   => '',
-        'Instagram' => '',
-        'Tumblr'    => '',
+        'TikTok(soon)' => '',
+        'Instagram' => 'https://www.instagram.com/somethingsweetbytada/?utm_source=ig_web_button_share_sheet',
+        'WhatsApp' => 'https://wa.me/6281511889523',
     ],
 
     'contact' => [
-        'email'   => 'sandoEXAMPLE@gmail.com',
+        'instagram' => '@somethingsweetbytada',
         'phone'   => '+62 815-1188-9523',
         'address' => '',
     ],
@@ -142,7 +144,8 @@ return [
             'color'       => '#f6dc6e',
             'color_right' => '#f6dc6e',
             'accent'      => '#5f8f4a',
-            'rating'      => 6,
+            'rating'      => null,
+            'inventory_slug' => 'sando-mangga',
             'available'   => true,
             'price_small'   => 9000,   
             'price_regular' => 13000,   
@@ -158,16 +161,17 @@ return [
             'name'        => 'Grape',
             'title'       => 'grape',
             'tagline'     => 'juicy, fresh, sweet',
-            'description' => null,        
+            'description' => 'Roti tawar lembut dan krim vanila berpadu dengan anggur segar yang manis dan juicy.',
             'image'       => 'assets/grape-sando.png',
             'color'       => '#d6efb4',
             'color_right' => '#ffffff',
             'accent'      => '#5a2f8f',
             'rating'      => null,
+            'inventory_slug' => 'sando-anggur',
             'available'   => true,
             'price_small'   => 9000,  
             'price_regular' => 13000,   
-            'ingredients' => null,            // <-- ISI BAHAN GRAPE
+            'ingredients' => ['Roti tawar', 'Whipping cream', 'Gula halus', 'Perisa vanila', 'Anggur'],
             'nutrition'   => null,            // <-- ISI GIZI GRAPE
             'note'        => null,
         ],
@@ -182,6 +186,7 @@ return [
             'color_right' => '#ffffff',
             'accent'      => '#d3122b',
             'rating'      => null,
+            'inventory_slug' => 'sando-strawberry',
             'available'   => true,
             'price_small'   => 9000, 
             'price_regular' => 13000,  
@@ -203,6 +208,7 @@ return [
             'color_right' => '#ffffff',
             'accent'      => '#4a1c18',
             'rating'      => null,
+            'inventory_slug' => 'sando-mix',
             'available'   => true,
             'price_small'   => 9000, 
             'price_regular' => 13000,   

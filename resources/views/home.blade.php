@@ -81,6 +81,41 @@
     </div>
 </section>
 
+{{-- ============ RATING WEBSITE ============ --}}
+<section class="website-rating" id="website-rating">
+    <div>
+        <p class="website-rating__eyebrow">Bagikan pengalamanmu</p>
+        <h2 class="display-title">Rating website</h2>
+        @if ($websiteRating['count'] > 0)
+            <div class="website-rating__score" aria-label="Rata-rata rating {{ $websiteRating['average'] }} dari 5">
+                <span aria-hidden="true">★★★★★</span>
+                <strong>{{ number_format($websiteRating['average'], 1, ',', '.') }}/5</strong>
+                <small>{{ $websiteRating['count'] }} rating</small>
+            </div>
+        @else
+            <p class="website-rating__empty">Belum ada rating. Jadilah yang pertama!</p>
+        @endif
+    </div>
+    @auth
+        <form class="website-rating__form" method="POST" action="{{ route('ratings.website') }}">
+            @csrf
+            <label>{{ $websiteRating['user_rating'] ? 'Ubah rating kamu' : 'Beri rating website' }}</label>
+            <div class="website-rating__controls">
+                <fieldset class="rating-icons">
+                    <legend class="sr-only">Pilih rating website dari 1 sampai 5 bintang</legend>
+                    @for ($score = 5; $score >= 1; $score--)
+                        <input id="website-rating-{{ $score }}" type="radio" name="rating" value="{{ $score }}" required @checked((int) old('rating', $websiteRating['user_rating']) === $score)>
+                        <label for="website-rating-{{ $score }}" title="{{ $score }} bintang" aria-label="{{ $score }} bintang">★</label>
+                    @endfor
+                </fieldset>
+                <button class="btn btn--pink" type="submit">Kirim rating</button>
+            </div>
+        </form>
+    @else
+        <a class="btn btn--pink" href="{{ route('login') }}">Masuk untuk memberi rating</a>
+    @endauth
+</section>
+
 {{-- ============ MISI ============ --}}
 @include('partials.mission')
 

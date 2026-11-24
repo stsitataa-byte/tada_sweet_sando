@@ -14,6 +14,7 @@
     var urlPattern = root.getAttribute('data-url');
     var size = 'small';
     var qty = 1;
+    var ratingUrlPattern = root.getAttribute('data-rating-url');
 
     var NUTRI = [
         ['energi', 'Energi'],
@@ -26,10 +27,10 @@
 
     var $ = function (id) { return document.getElementById(id); };
     var el = {
-        name: $('pName'), stars: $('pStars'), desc: $('pDesc'),
+        name: $('pName'), stars: $('pStars'), ratingMeta: $('pRatingMeta'), desc: $('pDesc'),
         img: $('pImg'), ph: $('pPlaceholder'), path: $('pPath'),
         nutri: $('pNutri'), ingr: $('pIngr'), note: $('pNote'),
-        price: $('pPrice'), qty: $('pQty'), add: $('pAdd'), msg: $('pMsg')
+        price: $('pPrice'), qty: $('pQty'), stock: $('pStock'), add: $('pAdd'), msg: $('pMsg')
     };
 
     function esc(s) {
@@ -53,13 +54,26 @@
 
         el.name.textContent = p.title;
 
-        var r = parseInt(p.rating, 10);
-        if (r >= 1 && r <= 5) {
+        var rating = Number(p.rating);
+        var roundedRating = Math.max(0, Math.min(5, Math.round(rating)));
+        if (p.rating_count > 0 && roundedRating > 0) {
             el.stars.hidden = false;
-            el.stars.textContent = '★★★★★'.slice(0, r) + '☆☆☆☆☆'.slice(0, 5 - r);
+            el.stars.textContent = '★★★★★'.slice(0, roundedRating) + '☆☆☆☆☆'.slice(0, 5 - roundedRating);
         } else {
             el.stars.hidden = true;
             el.stars.textContent = '';
+        }
+        el.ratingMeta.textContent = p.rating_count > 0
+            ? rating.toFixed(1) + ' / 5 · ' + p.rating_count + ' rating'
+            : 'Belum ada rating';
+        el.ratingMeta.setAttribute('aria-label', el.ratingMeta.textContent);
+
+        var ratingForm = $('pRatingForm');
+        if (ratingForm && ratingUrlPattern) {
+            ratingForm.action = ratingUrlPattern.replace('__slug__', slug);
+            ratingForm.querySelectorAll('input[name="rating"]').forEach(function (input) {
+                input.checked = Number(input.value) === Number(p.user_rating);
+            });
         }
 
         el.desc.textContent = p.description || 'Deskripsi produk belum diisi.';
@@ -114,12 +128,21 @@
             b.classList.toggle('is-active', b.getAttribute('data-size') === size);
         });
 
+        var hasStock = p.stock !== null && p.stock !== undefined;
+        var stock = hasStock ? Math.max(0, parseInt(p.stock, 10) || 0) : null;
+        var maxQty = stock === null ? 99 : Math.min(99, stock);
+        qty = maxQty > 0 ? Math.min(qty, maxQty) : 1;
         el.qty.textContent = qty;
         el.price.textContent = priceText || 'Harga belum diisi';
+        el.stock.textContent = stock === null ? 'Stok belum diatur' : 'Stok: ' + stock;
+        document.querySelectorAll('[data-qty]').forEach(function (button) {
+            var change = parseInt(button.getAttribute('data-qty'), 10);
+            button.disabled = change < 0 ? qty <= 1 : stock === 0 || qty >= Math.min(99, stock === null ? 99 : stock);
+        });
 
-        var canBuy = p.available && priceText;
+        var canBuy = p.available && priceText && stock !== 0;
         el.add.disabled = !canBuy;
-        el.add.textContent = !p.available ? 'TIDAK TERSEDIA' : (priceText ? 'ADD TO CART' : 'HARGA BELUM DIISI');
+        el.add.textContent = stock === 0 ? 'STOK HABIS' : (!p.available ? 'TIDAK TERSEDIA' : (priceText ? 'ADD TO CART' : 'HARGA BELUM DIISI'));
     }
 
     function chooseVariant(newSlug) {
@@ -146,7 +169,9 @@
 
     document.querySelectorAll('[data-qty]').forEach(function (b) {
         b.addEventListener('click', function () {
-            qty = Math.min(99, Math.max(1, qty + parseInt(b.getAttribute('data-qty'), 10)));
+            var p = catalog[slug];
+            var maxQty = p.stock === null || p.stock === undefined ? 99 : Math.min(99, parseInt(p.stock, 10) || 0);
+            qty = Math.min(maxQty || 1, Math.max(1, qty + parseInt(b.getAttribute('data-qty'), 10)));
             renderBuy();
         });
     });

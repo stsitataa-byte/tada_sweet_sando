@@ -10,7 +10,7 @@
                 <div><strong>Pesanan #{{ $order->id }}</strong><div class="muted small">{{ $order->created_at->format('d M Y, H:i') }}</div></div>
                 <span class="badge status-{{ $order->status }}">{{ ['pending' => 'Menunggu', 'processing' => 'Diproses', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan'][$order->status] }}</span>
             </div>
-            <div class="order-items">@foreach ($order->items as $item){{ $item->product_name }} × {{ $item->quantity }}@if (! $loop->last) · @endif @endforeach</div>
+            <div class="order-items">@foreach ($order->items as $item){{ $item->product_name }}@if ($item->product_size) ({{ $item->product_size }})@endif × {{ $item->quantity }}@if (! $loop->last) · @endif @endforeach</div>
             @if ($order->admin_note)<p class="muted small">Catatan toko: {{ $order->admin_note }}</p>@endif
             <strong>Total Rp{{ number_format((float) $order->total, 0, ',', '.') }}</strong>
         </article>

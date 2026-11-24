@@ -12,6 +12,7 @@
 
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ @filemtime(public_path('css/app.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/fx.css') }}?v={{ @filemtime(public_path('css/fx.css')) }}">
+    @stack('styles')
 </head>
 <body class="@yield('body_class')">
 
@@ -19,6 +20,14 @@
     @include('partials.header')
 
     <main>
+        @if (session('success'))
+            <div class="notice" role="status">{{ session('success') }}</div>
+        @endif
+        @if ($errors->any())
+            <div class="notice" role="alert">
+                <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+            </div>
+        @endif
         @yield('content')
     </main>
 
@@ -31,7 +40,7 @@
         window.TADA = {
             csrf: @json(csrf_token()),
             cart: @json(\App\Support\Cart::summary()),
-            catalog: @json(\App\Support\Cart::catalog()),
+            catalog: @json($catalog ?? \App\Support\Cart::catalog()),
             routes: {
                 add: @json(route('cart.add')),
                 update: @json(route('cart.update.key')),

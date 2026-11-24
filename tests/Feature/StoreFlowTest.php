@@ -6,6 +6,8 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class StoreFlowTest extends TestCase
@@ -22,10 +24,16 @@ class StoreFlowTest extends TestCase
             'stock' => 2,
         ]);
 
-        $this->get(route('home'))->assertOk()->assertSee('JAPANESE-INSPIRED FRUIT SANDO');
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('JAPANESE-INSPIRED FRUIT SANDO')
+            ->assertSee('TikTok(soon)')
+            ->assertSee('WhatsApp (081511889523)')
+            ->assertSee('Bantu sando menghindari semut')
+            ->assertSee('instagram.com/somethingsweetbytada');
         $this->get(route('shop'))->assertOk()->assertSee('Peachy Cream');
-        $this->get(route('login'))->assertRedirect(route('home').'#login');
-        $this->get(route('register'))->assertRedirect(route('home').'#register');
+        $this->get(route('login'))->assertOk()->assertSee('Masuk ke Tada')->assertSee('name="email"', false);
+        $this->get(route('register'))->assertOk()->assertSee('Buat akun Tada');
         $this->post(route('cart.store', $product))->assertRedirect(route('home').'#cart');
         $this->get(route('cart.index'))->assertRedirect(route('home').'#cart');
     }
@@ -70,6 +78,252 @@ class StoreFlowTest extends TestCase
             ->assertJsonPath('items.0.qty', 1);
     }
 
+    public function test_menu_cart_api_adds_updates_and_removes_items_by_size(): void
+    {
+        $this->postJson(route('cart.add'), [
+            'slug' => 'mango',
+            'size' => 'small',
+            'qty' => 2,
+        ])->assertOk()
+            ->assertJsonPath('items.0.key', 'mango|small')
+            ->assertJsonPath('items.0.qty', 2)
+            ->assertJsonPath('items.0.unit_price', 9000)
+            ->assertJsonPath('total', 18000);
+
+        $this->postJson(route('cart.add'), [
+            'slug' => 'mango',
+            'size' => 'regular',
+            'qty' => 1,
+        ])->assertOk()
+            ->assertJsonPath('count', 3)
+            ->assertJsonPath('items.1.key', 'mango|regular')
+            ->assertJsonPath('items.1.unit_price', 13000);
+
+        $this->patchJson(route('cart.update.key'), [
+            'key' => 'mango|small',
+            'qty' => 1,
+        ])->assertOk()
+            ->assertJsonPath('count', 2)
+            ->assertJsonPath('items.0.qty', 1);
+
+        $this->deleteJson(route('cart.remove'), [
+            'key' => 'mango|regular',
+        ])->assertOk()
+            ->assertJsonPath('count', 1)
+            ->assertJsonPath('total', 9000);
+    }
+
+    public function test_menu_cart_rejects_an_invalid_size(): void
+    {
+        $this->postJson(route('cart.add'), [
+            'slug' => 'mango',
+            'size' => 'jumbo',
+            'qty' => 1,
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('size');
+
+        $this->assertSame([], session('tada_cart', []));
+    }
+
+    public function test_menu_cart_rejects_quantities_above_inventory_stock(): void
+    {
+        Product::create([
+            'name' => 'Sando Mangga',
+            'slug' => 'sando-mangga',
+            'description' => 'Fruit sando mangga.',
+            'price' => 9000,
+            'stock' => 2,
+        ]);
+
+        $this->postJson(route('cart.add'), [
+            'slug' => 'mango',
+            'size' => 'small',
+            'qty' => 2,
+        ])->assertOk();
+
+        $this->postJson(route('cart.add'), [
+            'slug' => 'mango',
+            'size' => 'regular',
+            'qty' => 1,
+        ])->assertUnprocessable()
+            ->assertJsonPath('message', 'Stok Mangga tersisa 2 item.');
+
+        $this->get(route('product', 'mango'))
+            ->assertOk()
+            ->assertViewHas('current', fn (array $current) => $current['stock'] === 2)
+            ->assertSee('pStock');
+    }
+
+    public function test_grape_menu_has_description_and_ingredients(): void
+    {
+        $this->get(route('product', 'grape'))
+            ->assertOk()
+            ->assertViewHas('current', fn (array $product) => str_contains($product['description'], 'anggur segar')
+                && in_array('Anggur', $product['ingredients'], true));
+    }
+
+    public function test_menu_checkout_posts_to_the_menu_cart_handler(): void
+    {
+        $this->postJson(route('cart.add'), [
+            'slug' => 'mango',
+            'size' => 'small',
+            'qty' => 1,
+        ])->assertOk();
+
+        $this->get(route('checkout'))
+            ->assertOk()
+            ->assertSee('DANA')
+            ->assertSee('GoPay')
+            ->assertSee('081511889523')
+            ->assertDontSee('name="address"', false);
+
+        $this->post(route('checkout.store'), [
+            'name' => 'Pelanggan Tamu',
+            'phone' => '08123456789',
+            'payment_method' => 'cash',
+        ])->assertRedirect(route('checkout'))
+            ->assertSessionHas('checkout_confirmed', true);
+
+        $order = Order::query()->with('items')->firstOrFail();
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'customer_name' => 'Pelanggan Tamu',
+            'customer_phone' => '08123456789',
+            'customer_address' => null,
+            'payment_method' => 'cash',
+            'total' => 9000,
+            'order_status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_name' => 'Mangga',
+            'product_size' => 'Small',
+            'quantity' => 1,
+            'product_price' => 9000,
+            'subtotal' => 9000,
+        ]);
+        $this->assertSame([], session('tada_cart', []));
+
+        $this->get(route('checkout'))
+            ->assertOk()
+            ->assertViewIs('checkout')
+            ->assertViewHas('confirmed', true)
+            ->assertDontSee('name="address"', false);
+
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Pesanan #'.$order->id)
+            ->assertSee('Pelanggan Tamu')
+            ->assertSee('08123456789')
+            ->assertSee('Cash')
+            ->assertSee('Mangga (Small)');
+    }
+
+    public function test_wallet_checkout_requires_and_stores_payment_proof_for_admin(): void
+    {
+        Storage::fake('local');
+        $inventory = Product::create([
+            'name' => 'Sando Mangga',
+            'slug' => 'sando-mangga',
+            'description' => 'Fruit sando mangga.',
+            'price' => 9000,
+            'stock' => 4,
+        ]);
+        $this->postJson(route('cart.add'), [
+            'slug' => 'mango',
+            'size' => 'small',
+            'qty' => 1,
+        ])->assertOk();
+
+        $checkoutData = [
+            'name' => 'Pelanggan DANA',
+            'phone' => '08123456789',
+            'payment_method' => 'dana',
+        ];
+
+        $this->from(route('checkout'))
+            ->post(route('checkout.store'), $checkoutData)
+            ->assertRedirect(route('checkout'))
+            ->assertSessionHasErrors('payment_proof');
+        $this->assertDatabaseCount('orders', 0);
+
+        $this->from(route('checkout'))
+            ->post(route('checkout.store'), [
+                ...$checkoutData,
+                'payment_proof' => UploadedFile::fake()->createWithContent('bukti.pdf', "%PDF-1.4\nbukti pembayaran\n"),
+            ])
+            ->assertRedirect(route('checkout'))
+            ->assertSessionHas('checkout_confirmed', true);
+
+        $order = Order::query()->with('items')->firstOrFail();
+        $this->assertSame('dana', $order->payment_method);
+        $this->assertNotEmpty($order->payment_proof_path);
+        $this->assertSame($inventory->id, $order->items->first()->product_id);
+        $this->assertDatabaseHas('products', ['id' => $inventory->id, 'stock' => 3]);
+        Storage::disk('local')->assertExists($order->payment_proof_path);
+
+        $this->get(route('admin.orders.payment-proof', $order))
+            ->assertRedirect(route('login'));
+
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('DANA')
+            ->assertSee(route('admin.orders.payment-proof', $order), false);
+
+        $this->get(route('admin.orders.payment-proof', $order))->assertOk();
+
+        $this->patch(route('admin.orders.update', $order), [
+            'status' => 'cancelled',
+            'payment_status' => 'rejected',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('products', ['id' => $inventory->id, 'stock' => 4]);
+    }
+
+    public function test_signed_in_customers_can_rate_the_website_and_each_menu(): void
+    {
+        $customer = User::factory()->create();
+
+        $this->actingAs($customer)
+            ->post(route('ratings.website'), ['rating' => 5])
+            ->assertRedirect();
+        $this->post(route('ratings.menu', ['slug' => 'grape']), ['rating' => 4])
+            ->assertRedirect();
+        $this->post(route('ratings.website'), ['rating' => 3])
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('customer_ratings', 2);
+        $this->assertDatabaseHas('customer_ratings', [
+            'user_id' => $customer->id,
+            'subject' => 'website',
+            'rating' => 3,
+        ]);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('class="rating-icons"', false)
+            ->assertSee('type="radio" name="rating"', false)
+            ->assertViewHas('websiteRating', fn (array $rating) => $rating['average'] === 3.0
+                && $rating['count'] === 1
+                && $rating['user_rating'] === 3);
+        $this->get(route('product', 'grape'))
+            ->assertOk()
+            ->assertSee('class="rating-icons"', false)
+            ->assertViewHas('current', fn (array $product) => $product['rating'] === 4.0
+                && $product['rating_count'] === 1
+                && $product['user_rating'] === 4);
+    }
+
+    public function test_guests_cannot_submit_ratings(): void
+    {
+        $this->post(route('ratings.website'), ['rating' => 5])
+            ->assertRedirect(route('login'));
+        $this->assertDatabaseCount('customer_ratings', 0);
+    }
+
     public function test_customer_can_register_log_in_and_log_out(): void
     {
         $this->post('/daftar', [
@@ -93,6 +347,36 @@ class StoreFlowTest extends TestCase
             'password' => 'sandwich123',
         ])->assertRedirect(route('home'));
         $this->assertAuthenticated();
+    }
+
+    public function test_login_page_shows_authentication_errors(): void
+    {
+        $this->from(route('login'))
+            ->post(route('login.attempt'), [
+                'email' => 'unknown@example.com',
+                'password' => 'wrong-password',
+            ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['email'], null, 'login');
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Email atau kata sandi tidak cocok.');
+    }
+
+    public function test_admin_login_redirects_to_dashboard(): void
+    {
+        $admin = User::factory()->create([
+            'is_admin' => true,
+            'password' => 'admin-password-123',
+        ]);
+
+        $this->post(route('login.attempt'), [
+            'email' => $admin->email,
+            'password' => 'admin-password-123',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($admin);
     }
 
     public function test_checkout_decreases_stock_and_creates_customer_order(): void
@@ -223,6 +507,11 @@ class StoreFlowTest extends TestCase
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('Dashboard admin');
+        $this->get(route('admin.dashboard', ['q' => 'TADA-TEST-ORDER', 'status' => 'pending']))
+            ->assertOk()
+            ->assertSee('Total penjualan')
+            ->assertSee('Status pembelian')
+            ->assertSee('TADA-TEST-ORDER');
 
         $this->patch(route('admin.products.stock', $product), ['stock' => 10])
             ->assertSessionHasNoErrors();
@@ -233,6 +522,7 @@ class StoreFlowTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->patch(route('admin.orders.update', $order), [
             'status' => 'completed',
+            'payment_status' => 'paid',
             'admin_note' => 'Pesanan sudah selesai.',
         ])->assertSessionHasNoErrors();
 
@@ -241,7 +531,9 @@ class StoreFlowTest extends TestCase
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'order_status' => 'completed',
+            'payment_status' => 'paid',
             'admin_note' => 'Pesanan sudah selesai.',
         ]);
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('Rp56.000');
     }
 }

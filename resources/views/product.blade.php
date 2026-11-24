@@ -11,7 +11,8 @@
 --}}
 <div class="menu" id="menu"
      data-slug="{{ $current['slug'] }}"
-     data-url="{{ route('product', ['slug' => '__slug__']) }}">
+     data-url="{{ route('product', ['slug' => '__slug__']) }}"
+     data-rating-url="{{ route('ratings.menu', ['slug' => '__slug__']) }}">
 
     <nav class="variant-tabs" aria-label="Pilih varian">
         @foreach($catalog as $p)
@@ -29,7 +30,26 @@
             <div class="info__body">
                 <h1 class="info__name" id="pName">{{ $current['title'] }}</h1>
                 <div class="info__stars" id="pStars" aria-label="Rating"></div>
+                <p class="rating-summary" id="pRatingMeta"></p>
                 <p class="info__desc" id="pDesc"></p>
+                @auth
+                    <form class="menu-rating" id="pRatingForm" method="POST" action="{{ route('ratings.menu', ['slug' => $current['slug']]) }}">
+                        @csrf
+                        <label>Nilai menu ini</label>
+                        <div class="menu-rating__controls">
+                            <fieldset class="rating-icons">
+                                <legend class="sr-only">Pilih rating menu dari 1 sampai 5 bintang</legend>
+                                @for ($score = 5; $score >= 1; $score--)
+                                    <input id="menu-rating-{{ $score }}" type="radio" name="rating" value="{{ $score }}" required @checked((int) old('rating', $current['user_rating']) === $score)>
+                                    <label for="menu-rating-{{ $score }}" title="{{ $score }} bintang" aria-label="{{ $score }} bintang">★</label>
+                                @endfor
+                            </fieldset>
+                            <button class="btn btn--pink" type="submit">Kirim rating</button>
+                        </div>
+                    </form>
+                @else
+                    <p class="menu-rating__login"><a href="{{ route('login') }}">Masuk untuk memberi rating menu</a></p>
+                @endauth
 
                 <div class="buy">
                     <div class="buy__sizes" role="group" aria-label="Pilih ukuran">
@@ -37,10 +57,13 @@
                         <button type="button" class="size-btn" data-size="regular">Regular</button>
                     </div>
                     <div class="buy__row">
-                        <div class="qty" aria-label="Jumlah">
-                            <button type="button" data-qty="-1" aria-label="Kurangi"><svg width="14" height="14"><use href="#i-minus"/></svg></button>
-                            <span id="pQty">1</span>
-                            <button type="button" data-qty="1" aria-label="Tambah"><svg width="14" height="14"><use href="#i-plus"/></svg></button>
+                        <div class="buy__quantity">
+                            <div class="qty" aria-label="Jumlah">
+                                <button type="button" data-qty="-1" aria-label="Kurangi"><svg width="14" height="14"><use href="#i-minus"/></svg></button>
+                                <span id="pQty">1</span>
+                                <button type="button" data-qty="1" aria-label="Tambah"><svg width="14" height="14"><use href="#i-plus"/></svg></button>
+                            </div>
+                            <span class="buy__stock" id="pStock"></span>
                         </div>
                         <b class="buy__price" id="pPrice"></b>
                     </div>

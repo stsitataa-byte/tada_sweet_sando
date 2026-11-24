@@ -5,6 +5,7 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\RatingController;
 use Illuminate\Support\Facades\Route;
 
 /* Halaman */
@@ -36,15 +37,20 @@ Route::post('/keluar', [AuthController::class, 'logout'])->name('logout.alias');
 Route::get('/shop-menu', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/keranjang/data', [CartController::class, 'contents'])->name('cart.contents');
 Route::get('/keranjang', [CartController::class, 'index'])->name('cart.index');
+Route::post('/keranjang/checkout', [CartController::class, 'checkout'])->name('cart.checkout');
 Route::post('/keranjang/{product}', [CartController::class, 'store'])->name('cart.store');
 Route::patch('/keranjang/{product}', [CartController::class, 'update'])->name('cart.update');
 Route::delete('/keranjang/{product}', [CartController::class, 'destroy'])->name('cart.destroy');
-Route::post('/checkout', [CartController::class, 'checkout'])->name('cart.checkout');
 Route::get('/pesanan-saya', [ShopController::class, 'orders'])->middleware('auth')->name('orders.mine');
+Route::middleware('auth')->group(function () {
+    Route::post('/rating/website', [RatingController::class, 'website'])->name('ratings.website');
+    Route::post('/rating/menu/{slug}', [RatingController::class, 'menu'])->name('ratings.menu');
+});
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('dashboard');
     Route::patch('/produk/{product}/stok', [AdminController::class, 'updateStock'])->name('products.stock');
     Route::post('/arus-kas', [AdminController::class, 'storeCashFlow'])->name('cash-flows.store');
     Route::patch('/pesanan/{order}', [AdminController::class, 'updateOrder'])->name('orders.update');
+    Route::get('/pesanan/{order}/bukti-pembayaran', [AdminController::class, 'paymentProof'])->name('orders.payment-proof');
 });

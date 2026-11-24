@@ -5,7 +5,7 @@
     <div class="game-box">
         <div class="game-bar">
             <button type="button" class="game-sound" data-game-sound aria-label="Suara">Sound: on</button>
-            <div class="game-progress" data-game-progress></div>
+            <div class="game-progress" data-game-progress role="progressbar" aria-label="Buah terkumpul" aria-valuemin="0" aria-valuemax="{{ (int) config('sando.game.target', 10) }}" aria-valuenow="0"></div>
             <button type="button" class="game-exit" data-game-close>&times; EXIT</button>
         </div>
 
@@ -14,7 +14,7 @@
 
             <div class="game-overlay" data-game-intro>
                 <div class="game-card">
-                    <p>Hindari kaktus dan kumpulkan {{ (int) config('sando.game.target', 10) }} buah untuk membuka hadiah!</p>
+                    <p>Bantu sando menghindari semut dan kumpulkan {{ (int) config('sando.game.target', 10) }} buah!</p>
                     <small>Klik atau tekan spasi untuk lompat</small>
                 </div>
             </div>

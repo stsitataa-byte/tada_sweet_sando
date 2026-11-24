@@ -21,6 +21,7 @@ class Order extends Model
         'total',
         'payment_method',
         'payment_status',
+        'payment_proof_path',
         'order_status',
         'admin_note',
     ];

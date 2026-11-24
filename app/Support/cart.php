@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Product;
+
 /**
  * Keranjang berbasis Laravel Session.
  *
@@ -57,6 +59,10 @@ class Cart
     public static function catalog(): array
     {
         $catalog = [];
+        $inventorySlugs = array_values(array_filter(array_column(self::products(), 'inventory_slug')));
+        $inventoryBySlug = $inventorySlugs
+            ? Product::query()->whereIn('slug', $inventorySlugs)->get(['slug', 'stock', 'is_active'])->keyBy('slug')
+            : collect();
 
         foreach (self::products() as $slug => $product) {
             $prices = [
@@ -78,6 +84,12 @@ class Cart
             $product['available']     = $product['available'] ?? true;
             $product['color_right']   = $product['color_right'] ?? '#ffffff';
             $product['note']          = $product['note'] ?? config('sando.product_note');
+            $inventorySlug            = $product['inventory_slug'] ?? null;
+            $inventory                = $inventorySlug ? $inventoryBySlug->get($inventorySlug) : null;
+            $product['stock']         = $inventory ? (int) $inventory->stock : null;
+            if ($inventory) {
+                $product['available'] = $product['available'] && $product['stock'] > 0 && $inventory->is_active;
+            }
 
             $catalog[$slug] = $product;
         }
