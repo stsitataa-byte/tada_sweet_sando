@@ -46,17 +46,17 @@ return [
             [
                 'label' => 'The Fruit',
                 'lines' => ['FRESH FRUIT', 'IN EVERY BITE'],
-                'text'  => 'Empat varian rasa: Mangga, Grape, Strawberry, dan Mix Fruit. Ganti teks ini dengan cerita buah pilihan Anda.',
+                'text'  => 'Empat varian rasa: Mangga, Grape, Strawberry, dan Mix Fruit. .',
             ],
             [
                 'label' => 'The Cream',
-                'lines' => ['SOFT CREAM', 'SWEET & LIGHT'],
-                'text'  => 'Whipping cream vanila yang lembut menyatu dengan buah. Ganti teks ini dengan cerita krim Anda.',
+                'lines' => ['LOVE SOFT CREAM?', 'SWEET & LIGHT?'],
+                'text'  => ' KAMI HADIR  DENGAN dessert manis balance,ekstrak vanila yang lembut berkolaborasi dengan rasa khas di masing masing buahvdi tiap varian.',
             ],
             [
                 'label' => 'The Bread',
-                'lines' => ['SOFT BREAD', 'MADE DAILY'],
-                'text'  => 'Roti tawar yang lembut sebagai pembungkus. Ganti teks ini dengan cerita roti Anda.',
+                'lines' => ['SOFT BREAD, FRESH FRUIT', 'MADE DAILY'],
+                'text'  => 'di buat dengan memeriksa setiap kualitas dan akan selalu disajikan dalam keadaan fresh. karna kami membuatnya setiap hari dengan cinta kami',
             ],
         ],
     ],
@@ -121,16 +121,7 @@ return [
     // Catatan di bawah kolom ingredients (bisa dioverride per produk lewat 'note').
     'product_note' => "untuk usia 5 tahun ke atas.\ntidak untuk di konsumsi berlebihan.",
 
-    /*
-    | PRODUK (4 varian, masing-masing Small & Regular, hanya 4 foto)
-    | image       : path di dalam folder public/. Samakan dengan NAMA FILE ASLI
-    |               foto Anda di public/assets/ (cek dengan: dir public\assets)
-    | color       : warna latar kolom kiri + tengah (boleh gradient CSS)
-    | color_right : warna latar kolom kanan (ingredients)
-    | accent      : warna judul nama varian
-    | rating      : angka 1-5, atau null (tidak ditampilkan)
-    | price_*     : angka, atau null (belum diisi)
-    */
+
     'products' => [
 
         'mango' => [

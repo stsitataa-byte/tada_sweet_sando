@@ -102,7 +102,7 @@ class StoreFlowTest extends TestCase
         $this->assertSame([], session('tada_cart', []));
     }
 
-    public function test_active_storefront_checkout_uses_the_config_cart_handler(): void
+    public function test_active_storefront_checkout_saves_order_and_clears_the_cart(): void
     {
         $this->postJson(route('cart.add'), [
             'slug' => 'mango',
@@ -115,8 +115,32 @@ class StoreFlowTest extends TestCase
             'name' => 'Pembeli Tada',
             'phone' => '08123456789',
             'address' => 'Jl. Contoh 1',
-        ])->assertOk()->assertSee('RINGKASAN PESANAN');
-        $this->assertDatabaseCount('orders', 0);
+            'payment_method' => 'COD',
+        ])->assertRedirect(route('checkout'));
+
+        $order = Order::query()->firstOrFail();
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'customer_name' => 'Pembeli Tada',
+            'payment_method' => 'COD',
+            'payment_status' => 'pending',
+            'order_status' => 'pending',
+            'total' => 9000,
+        ]);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_id' => null,
+            'product_name' => 'Mangga (Small)',
+            'quantity' => 1,
+            'product_price' => 9000,
+            'subtotal' => 9000,
+        ]);
+        $this->assertSame([], session('tada_cart', []));
+
+        $this->get(route('checkout'))
+            ->assertOk()
+            ->assertSee('Pesanan berhasil dicatat')
+            ->assertSee($order->order_code);
     }
 
     public function test_customer_can_register_log_in_and_log_out(): void
