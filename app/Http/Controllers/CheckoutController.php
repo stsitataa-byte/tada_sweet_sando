@@ -5,23 +5,30 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Product;
 use App\Support\Cart;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use RuntimeException;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class CheckoutController extends Controller
 {
     public function show(Request $request)
     {
+        $orderId = $request->session()->get('checkout_order_id');
+        $order = $orderId ? Order::query()->with('items')->find($orderId) : null;
+
+        if ($order && $order->user_id !== $request->user()?->id) {
+            $order = null;
+        }
+
         return view('checkout', [
-            'cart' => $request->session()->get('checkout_cart', Cart::summary()),
-            'confirmed' => $request->session()->get('checkout_confirmed', false),
-            'order' => $request->session()->get('checkout_order'),
-            'waUrl' => $request->session()->get('checkout_wa_url'),
+            'cart'      => $order ? null : Cart::summary(),
+            'confirmed' => $order !== null,
+            'order'     => $order,
+            'waUrl'     => $order ? $this->whatsappUrl($order) : null,
         ]);
     }
 
@@ -34,11 +41,12 @@ class CheckoutController extends Controller
         }
 
         $data = $request->validate([
-            'name'    => ['required', 'string', 'max:100'],
-            'phone'   => ['required', 'string', 'regex:/^[0-9+\-\s]{8,20}$/'],
-            'notes'   => ['nullable', 'string', 'max:500'],
+            'name'           => ['required', 'string', 'max:100'],
+            'phone'          => ['required', 'string', 'regex:/^[0-9+\-\s]{8,20}$/'],
+            'address'        => ['nullable', 'string', 'max:500'],
+            'notes'          => ['nullable', 'string', 'max:500'],
             'payment_method' => ['required', 'in:cash,dana,gopay'],
-            'payment_proof' => [
+            'payment_proof'  => [
                 'exclude_if:payment_method,cash',
                 'required_if:payment_method,dana,gopay',
                 'file',
@@ -46,12 +54,12 @@ class CheckoutController extends Controller
                 'max:5120',
             ],
         ], [
-            'phone.regex' => 'Nomor telepon hanya boleh berisi angka (8-20 digit).',
-            'payment_method.required' => 'Pilih metode pembayaran.',
-            'payment_method.in' => 'Metode pembayaran tidak valid.',
+            'phone.regex'               => 'Nomor telepon hanya boleh berisi angka (8-20 digit).',
+            'payment_method.required'   => 'Pilih metode pembayaran.',
+            'payment_method.in'         => 'Metode pembayaran tidak valid.',
             'payment_proof.required_if' => 'Unggah bukti transfer untuk pembayaran DANA atau GoPay.',
-            'payment_proof.mimes' => 'Bukti pembayaran harus berupa JPG, PNG, WebP, atau PDF.',
-            'payment_proof.max' => 'Ukuran bukti pembayaran maksimal 5 MB.',
+            'payment_proof.mimes'       => 'Bukti pembayaran harus berupa JPG, PNG, WebP, atau PDF.',
+            'payment_proof.max'         => 'Ukuran bukti pembayaran maksimal 5 MB.',
         ]);
 
         $proofPath = null;
@@ -69,6 +77,7 @@ class CheckoutController extends Controller
             $order = DB::transaction(function () use ($cart, $data, $request, $proofPath) {
                 $user = $request->user();
                 $inventoryProducts = [];
+
                 foreach ($cart['items'] as $item) {
                     $menuProduct = Cart::product($item['slug']);
                     $inventorySlug = $menuProduct['inventory_slug'] ?? null;
@@ -93,36 +102,37 @@ class CheckoutController extends Controller
                     $inventoryProducts[$item['slug']] = $inventory->id;
                 }
 
-                $order = Order::create([
-                    'user_id' => $user?->id,
-                    'order_code' => 'TADA-'.now()->format('YmdHis').'-'.Str::upper(Str::random(6)),
-                    'customer_name' => $data['name'],
-                    'customer_email' => $user?->email,
-                    'customer_phone' => $data['phone'],
-                    'customer_address' => null,
-                    'notes' => $data['notes'] ?? null,
-                    'subtotal' => $cart['total'],
-                    'shipping_cost' => 0,
-                    'total' => $cart['total'],
-                    'payment_method' => $data['payment_method'],
-                    'payment_status' => 'pending',
+                $order = Order::query()->create([
+                    'user_id'            => $user?->id,
+                    'order_code'         => 'TADA-'.now()->format('YmdHis').'-'.Str::upper(Str::random(6)),
+                    'customer_name'      => $data['name'],
+                    'customer_email'     => $user?->email,
+                    'customer_phone'     => $data['phone'],
+                    'customer_address'   => $data['address'] ?? null,
+                    'notes'              => $data['notes'] ?? null,
+                    'subtotal'           => $cart['total'],
+                    'shipping_cost'      => 0,
+                    'total'              => $cart['total'],
+                    'payment_method'     => $data['payment_method'],
+                    'payment_status'     => 'pending',
                     'payment_proof_path' => $proofPath,
-                    'order_status' => 'pending',
+                    'order_status'       => 'pending',
                 ]);
 
                 foreach ($cart['items'] as $item) {
                     $order->items()->create([
-                        'product_id' => $inventoryProducts[$item['slug']] ?? null,
-                        'product_name' => $item['name'],
-                        'product_size' => $item['size_label'],
-                        'quantity' => $item['qty'],
+                        'product_id'    => $inventoryProducts[$item['slug']] ?? null,
+                        'product_name'  => $item['name'].' ('.$item['size_label'].')',
+                        'product_size'  => $item['size_label'],
+                        'quantity'      => $item['qty'],
                         'product_price' => $item['unit_price'],
-                        'subtotal' => $item['subtotal'],
+                        'subtotal'      => $item['subtotal'],
                     ]);
                 }
 
                 return $order;
             });
+
             $databaseCommitted = true;
         } finally {
             if (! $databaseCommitted && $proofPath !== null) {
@@ -130,47 +140,46 @@ class CheckoutController extends Controller
             }
         }
 
-        $lines = array_map(
-            fn (array $item): string => sprintf(
-                '- %s %s x%d = %s',
-                $item['name'],
-                $item['size_label'],
-                $item['qty'],
-                $item['subtotal_text'],
-            ),
-            $cart['items'],
-        );
-        $paymentLabels = [
-            'cash' => 'Cash',
-            'dana' => 'DANA',
-            'gopay' => 'GoPay',
-        ];
-        $message = "Halo TADA SWEETSANDO, saya ingin memesan:\n"
-            . implode("\n", $lines)
-            . "\nTotal: " . $cart['total_text']
-            . "\nMetode pembayaran: " . $paymentLabels[$data['payment_method']]
-            . (in_array($data['payment_method'], ['dana', 'gopay'], true)
-                ? "\nNomor tujuan: " . config('sando.payment.ewallet_number')
-                : '')
-            . "\n\nNama: " . $data['name']
-            . "\nTelepon: " . $data['phone']
-            . (! empty($data['notes']) ? "\nCatatan: " . $data['notes'] : '');
-        $number = preg_replace('/\D/', '', (string) config('sando.whatsapp'));
-        $waUrl = $number ? 'https://wa.me/'.$number.'?text='.rawurlencode($message) : null;
-
         Cart::clear();
 
-        return redirect()->route('checkout')->with([
-            'checkout_cart' => $cart,
-            'checkout_confirmed' => true,
-            'checkout_order' => [
-                'name' => $data['name'],
-                'phone' => $data['phone'],
-                'notes' => $data['notes'] ?? null,
-                'payment_method' => $data['payment_method'],
-                'order_code' => $order->order_code,
-            ],
-            'checkout_wa_url' => $waUrl,
-        ]);
+        return redirect()->route('checkout')
+            ->with('checkout_order_id', $order->id);
+    }
+
+    private function whatsappUrl(Order $order): ?string
+    {
+        $number = preg_replace('/\D/', '', (string) config('sando.whatsapp'));
+        if (! $number) {
+            return null;
+        }
+
+        $paymentLabels = [
+            'cash'  => 'Cash',
+            'dana'  => 'DANA',
+            'gopay' => 'GoPay',
+            'COD'   => 'COD',
+        ];
+        $paymentLabel = $paymentLabels[$order->payment_method] ?? (string) $order->payment_method;
+
+        $lines = $order->items->map(fn ($item) => sprintf(
+            '- %s x%d = %s',
+            $item->product_name,
+            $item->quantity,
+            Cart::money((int) $item->subtotal)
+        ));
+
+        $message = "Halo TADA SWEETSANDO, saya ingin mengonfirmasi pesanan {$order->order_code}:\n"
+            . $lines->implode("\n")
+            . "\nTotal: " . Cart::money((int) $order->total)
+            . "\nMetode pembayaran: " . $paymentLabel
+            . (in_array($order->payment_method, ['dana', 'gopay'], true)
+                ? "\nNomor tujuan: " . config('sando.payment.ewallet_number')
+                : '')
+            . "\n\nNama: " . $order->customer_name
+            . "\nTelepon: " . $order->customer_phone
+            . ($order->customer_address ? "\nAlamat: " . $order->customer_address : '')
+            . ($order->notes ? "\nCatatan: " . $order->notes : '');
+
+        return 'https://wa.me/'.$number.'?text='.rawurlencode($message);
     }
 }
