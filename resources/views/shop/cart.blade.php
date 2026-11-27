@@ -1,40 +1,60 @@
-@extends('layouts.store')
+@extends('layouts.app')
 
-@section('title', 'Keranjang')
+@section('title', 'Keranjang | TADA SWEETSANDO')
 
 @section('content')
-    <div class="section-head"><div><div class="eyebrow">Hampir jadi milikmu</div><h1 style="margin:5px 0 0;font-size:32px">Keranjang belanja</h1></div><a class="btn btn-light" href="{{ route('home') }}">← Lanjut belanja</a></div>
-    @if ($items->isEmpty())
-        <div class="empty"><div class="emoji">🧺</div><h2>Keranjangmu masih kosong</h2><p class="muted">Yuk, pilih sandwich favoritmu dulu.</p><a class="btn" href="{{ route('home') }}">Lihat menu</a></div>
+<section class="checkout">
+    <h1 class="display-title display-title--checkout">KERANJANG</h1>
+
+    @if(empty($cart['items']))
+        <div class="checkout__empty">
+            <p>Keranjang masih kosong.</p>
+            <a class="btn btn--pink" href="{{ route('shop') }}">Mulai belanja</a>
+        </div>
     @else
-        <div class="split" style="align-items:start">
-            <section class="panel">
-                <div class="table-wrap"><table>
-                    <thead><tr><th>Produk</th><th>Harga</th><th>Jumlah</th><th>Subtotal</th><th></th></tr></thead>
-                    <tbody>
-                    @foreach ($items as $item)
-                        <tr>
-                            <td><strong>{{ $item['product']->name }}</strong><div class="muted small">Stok {{ $item['product']->stock }}</div></td>
-                            <td>Rp{{ number_format((float) $item['product']->price, 0, ',', '.') }}</td>
-                            <td><form class="row" method="POST" action="{{ route('cart.update', $item['product']) }}">@csrf @method('PATCH')<input class="input" style="width:76px" type="number" name="quantity" min="1" max="{{ min(99, $item['product']->stock) }}" value="{{ $item['quantity'] }}" aria-label="Jumlah {{ $item['product']->name }}"><button class="btn btn-light btn-sm" type="submit">Ubah</button></form></td>
-                            <td><strong>Rp{{ number_format((float) $item['subtotal'], 0, ',', '.') }}</strong></td>
-                            <td><form method="POST" action="{{ route('cart.destroy', $item['product']) }}">@csrf @method('DELETE')<button class="btn btn-danger btn-sm" type="submit" aria-label="Hapus {{ $item['product']->name }}">Hapus</button></form></td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table></div>
-            </section>
-            <aside class="panel">
-                <h2>Ringkasan pesanan</h2>
-                <div class="row" style="justify-content:space-between;margin:20px 0"><span class="muted">Total</span><strong style="font-size:22px">Rp{{ number_format((float) $total, 0, ',', '.') }}</strong></div>
-                <form method="POST" action="{{ route('cart.checkout') }}">@csrf
-                    <div class="field"><label for="customer_name">Nama penerima</label><input class="input" id="customer_name" name="customer_name" value="{{ old('customer_name', auth()->user()->name ?? '') }}" maxlength="120" autocomplete="name" required></div>
-                    <div class="field"><label for="customer_phone">Nomor telepon</label><input class="input" id="customer_phone" name="customer_phone" type="tel" value="{{ old('customer_phone') }}" maxlength="30" autocomplete="tel" required></div>
-                    <div class="field"><label for="customer_address">Alamat (opsional)</label><textarea id="customer_address" name="customer_address" maxlength="2000" autocomplete="street-address">{{ old('customer_address') }}</textarea></div>
-                    <div class="field"><label for="payment_method">Metode pembayaran</label><select id="payment_method" name="payment_method" required><option value="COD">Bayar di tempat (COD)</option><option value="QRIS">QRIS</option></select></div>
-                    <button class="btn" style="width:100%" type="submit">Buat pesanan</button>
-                </form>
-            </aside>
+        <div class="checkout__grid">
+            <div class="checkout__summary">
+                <h2>Pesanan Anda</h2>
+                @foreach($cart['items'] as $item)
+                    <div class="sum-row">
+                        <div class="sum-row__thumb" style="background: {{ $item['color'] }}">
+                            @if($item['image_url'])<img src="{{ $item['image_url'] }}" alt="{{ $item['name'] }}">@endif
+                        </div>
+                        <div class="sum-row__info">
+                            <b>{{ $item['name'] }}</b>
+                            <span>{{ $item['size_label'] }} &times; {{ $item['qty'] }}</span>
+                            <span>{{ $item['unit_text'] }}</span>
+                        </div>
+                        <div>
+                            <b>{{ $item['subtotal_text'] }}</b>
+                            <div class="actions">
+                                <form method="POST" action="{{ route('cart.update.key') }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="key" value="{{ $item['key'] }}">
+                                    <label class="sr-only" for="qty-{{ $loop->index }}">Jumlah {{ $item['name'] }} {{ $item['size_label'] }}</label>
+                                    <input id="qty-{{ $loop->index }}" name="qty" type="number" min="0" max="99" value="{{ $item['qty'] }}">
+                                    <button class="btn btn--ghost" type="submit">Ubah</button>
+                                </form>
+                                <form method="POST" action="{{ route('cart.remove') }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="key" value="{{ $item['key'] }}">
+                                    <button class="btn btn--ghost" type="submit">Hapus</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+                <div class="sum-total"><span>Total</span><b>{{ $cart['total_text'] }}</b></div>
+            </div>
+            <div class="checkout__form">
+                <h2>Lanjutkan pesanan</h2>
+                <p>Periksa kembali pilihan dan jumlah produk sebelum checkout.</p>
+                <a class="btn btn--pink btn--block" href="{{ route('checkout') }}">Lanjut ke checkout</a>
+                <a class="btn btn--ghost btn--block" href="{{ route('shop') }}">Lanjut belanja</a>
+            </div>
         </div>
     @endif
+</section>
 @endsection

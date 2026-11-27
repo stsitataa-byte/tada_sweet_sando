@@ -27,7 +27,23 @@
             credentials: 'same-origin',
             body: payload ? JSON.stringify(payload) : undefined
         }).then(function (res) {
+<<<<<<< HEAD
             return res.json().then(function (data) {
+=======
+            return res.text().then(function (body) {
+                var data;
+                try {
+                    data = JSON.parse(body);
+                } catch (err) {
+                    throw new Error(res.ok
+                        ? 'Respons server tidak valid. Muat ulang halaman dan coba lagi.'
+                        : 'Permintaan gagal (HTTP ' + res.status + ').');
+                }
+
+                if (!data || typeof data !== 'object') {
+                    throw new Error('Respons server tidak valid. Muat ulang halaman dan coba lagi.');
+                }
+>>>>>>> 0219a9322ea00d126af0e5dddf7d887b3c4cf0db
                 if (!res.ok) {
                     var msg = data.message;
                     if (data.errors) {
@@ -35,6 +51,9 @@
                         msg = data.errors[first][0];
                     }
                     throw new Error(msg || 'Terjadi kesalahan. Coba lagi.');
+                }
+                if (!data || !Array.isArray(data.items)) {
+                    throw new Error('Respons keranjang tidak valid. Muat ulang halaman dan coba lagi.');
                 }
                 return data;
             });
@@ -107,7 +126,14 @@
     }
 
     function setState(data) {
+<<<<<<< HEAD
         var previousCount = state.count;
+=======
+        if (!data || !Array.isArray(data.items)) {
+            throw new Error('Respons keranjang tidak valid. Muat ulang halaman dan coba lagi.');
+        }
+        var prev = state.count;
+>>>>>>> 0219a9322ea00d126af0e5dddf7d887b3c4cf0db
         state = data;
         renderCart(previousCount);
     }

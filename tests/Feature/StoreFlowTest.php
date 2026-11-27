@@ -32,10 +32,17 @@ class StoreFlowTest extends TestCase
             ->assertSee('Bantu sando menghindari semut')
             ->assertSee('instagram.com/somethingsweetbytada');
         $this->get(route('shop'))->assertOk()->assertSee('Peachy Cream');
+<<<<<<< HEAD
         $this->get(route('login'))->assertOk()->assertSee('Masuk ke Tada')->assertSee('name="email"', false);
+=======
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Masuk ke Tada')
+            ->assertSee('action="'.route('login.attempt').'"', false);
+>>>>>>> 0219a9322ea00d126af0e5dddf7d887b3c4cf0db
         $this->get(route('register'))->assertOk()->assertSee('Buat akun Tada');
         $this->post(route('cart.store', $product))->assertRedirect(route('home').'#cart');
-        $this->get(route('cart.index'))->assertRedirect(route('home').'#cart');
+        $this->get(route('cart.index'))->assertRedirect(route('cart.show'));
     }
 
     public function test_original_storefront_routes_render_products_using_legacy_slugs(): void
@@ -78,7 +85,11 @@ class StoreFlowTest extends TestCase
             ->assertJsonPath('items.0.qty', 1);
     }
 
+<<<<<<< HEAD
     public function test_menu_cart_api_adds_updates_and_removes_items_by_size(): void
+=======
+    public function test_active_storefront_cart_can_be_added_updated_removed_and_rendered(): void
+>>>>>>> 0219a9322ea00d126af0e5dddf7d887b3c4cf0db
     {
         $this->postJson(route('cart.add'), [
             'slug' => 'mango',
@@ -87,6 +98,7 @@ class StoreFlowTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('items.0.key', 'mango|small')
             ->assertJsonPath('items.0.qty', 2)
+<<<<<<< HEAD
             ->assertJsonPath('items.0.unit_price', 9000)
             ->assertJsonPath('total', 18000);
 
@@ -163,6 +175,29 @@ class StoreFlowTest extends TestCase
     }
 
     public function test_menu_checkout_posts_to_the_menu_cart_handler(): void
+=======
+            ->assertJsonPath('total', 18000);
+
+        $this->get(route('cart.show'))
+            ->assertOk()
+            ->assertSee('KERANJANG')
+            ->assertSee('Mangga')
+            ->assertSee('Rp18.000');
+
+        $this->patch(route('cart.update.key'), [
+            'key' => 'mango|small',
+            'qty' => 1,
+        ])->assertRedirect(route('cart.show'));
+        $this->assertSame(1, session('tada_cart')['mango|small']['qty']);
+
+        $this->delete(route('cart.remove'), [
+            'key' => 'mango|small',
+        ])->assertRedirect(route('cart.show'));
+        $this->assertSame([], session('tada_cart', []));
+    }
+
+    public function test_active_storefront_checkout_uses_the_config_cart_handler(): void
+>>>>>>> 0219a9322ea00d126af0e5dddf7d887b3c4cf0db
     {
         $this->postJson(route('cart.add'), [
             'slug' => 'mango',
@@ -170,6 +205,7 @@ class StoreFlowTest extends TestCase
             'qty' => 1,
         ])->assertOk();
 
+<<<<<<< HEAD
         $this->get(route('checkout'))
             ->assertOk()
             ->assertSee('DANA')
@@ -322,6 +358,15 @@ class StoreFlowTest extends TestCase
         $this->post(route('ratings.website'), ['rating' => 5])
             ->assertRedirect(route('login'));
         $this->assertDatabaseCount('customer_ratings', 0);
+=======
+        $this->get(route('checkout'))->assertOk()->assertSee('CHECKOUT');
+        $this->post(route('checkout.store'), [
+            'name' => 'Pembeli Tada',
+            'phone' => '08123456789',
+            'address' => 'Jl. Contoh 1',
+        ])->assertOk()->assertSee('RINGKASAN PESANAN');
+        $this->assertDatabaseCount('orders', 0);
+>>>>>>> 0219a9322ea00d126af0e5dddf7d887b3c4cf0db
     }
 
     public function test_customer_can_register_log_in_and_log_out(): void
